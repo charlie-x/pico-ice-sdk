@@ -22,6 +22,7 @@
  * SOFTWARE.
  */
 
+#include <stdio.h>
 #include "pico/stdlib.h"
 #include "pico/stdio.h"
 #include "boards/pico_ice.h"
@@ -32,15 +33,33 @@
 #include "rgb_blink.h"
 
 int main(void) {
+    stdio_init_all();
     ice_led_init();
 
+    printf("pico-ice CRAM test - badge baseline\n");
+    printf("starting fpga...\n");
     ice_fpga_start();
+    printf("fpga start returned\n");
 
-    // Write the whole bitstream to the FPGA CRAM
+    printf("opening cram...\n");
     ice_cram_open();
-    ice_cram_write(rgb_blink, sizeof(rgb_blink));
-    ice_cram_close();
+    printf("cram open done\n");
 
-    while (1);
+    printf("writing bitstream (%zu bytes)...\n", sizeof(rgb_blink));
+    ice_cram_write(rgb_blink, sizeof(rgb_blink));
+    printf("bitstream write done\n");
+
+    printf("closing cram...\n");
+    bool ok = ice_cram_close();
+    printf("cram close done. CDONE=%s\n", ok ? "HIGH (success)" : "LOW (failed)");
+
+    printf("\n=== TEST %s ===\n", ok ? "PASSED" : "FAILED");
+
+    while (1) {
+        sleep_ms(1000);
+        printf("CDONE=%s uptime=%lus\n",
+               gpio_get(ICE_FPGA_CDONE_PIN) ? "HIGH" : "LOW",
+               to_us_since_boot(get_absolute_time()) / 1000000);
+    }
     return 0;
 }
